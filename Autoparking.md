@@ -1,34 +1,58 @@
 # Objetivo
 
-Programar un coche autónomo para que aparque solo en una calle donde ya hay otros vehículos aparcados. El coche tiene dinámica **Ackermann** y se controla en **V-W** (V mueve el coche, W gira las ruedas). Dispone de GPS y brújula para la pose y de un **LIDAR 360** que da la distancia a los obstáculos. El aparcamiento se resuelve con el LIDAR, y la posición solo se usa de forma incremental para que funcione con la calle en cualquier orientación.
+Programar un coche autónomo con dinámica Ackermann para que encuentre un hueco libre en una calle con coches aparcados y aparque dentro de él. El coche percibe el entorno con un LIDAR 3D y usa la odometría solo de forma incremental. Para conseguirlo se resuelven tres tareas:
+
+1. **Percepción** del entorno con el LIDAR: filtrado de puntos y paso a los ejes de la calle.
+2. **Búsqueda del hueco** en la franja donde están los coches aparcados.
+3. **Maniobra** de aparcamiento con una máquina de estados.
 
 # Solución
 
-El programa es una máquina de estados escrita solo con funciones. El rumbo de la calle (`yaw_ref`) se guarda al confirmar el hueco y sirve de referencia para todo lo demás, sin usar coordenadas absolutas del mundo.
+## 1. Percepción y orientación
 
+- Solo se conservan los puntos del LIDAR a la altura de los coches (entre 0,3 y 1,5 m sobre el suelo), descartando el suelo y los puntos del propio coche.
+- Los puntos se pasan a 2D (`adelante`, `derecha`) con el origen en el centro del coche y, cuando hace falta.
+- La dirección de la calle es el eje del mundo más cercano a la orientación inicial del coche. Con ella se calculan la posición a lo largo de la calle, la posición lateral y el ángulo relativo.
 
-- **Búsqueda:** el coche avanza recto filtrando los puntos del LIDAR del lado derecho. Si dos puntos consecutivos están a 7 m o más, hay un hueco. Se confirma cuando sigue ahí tras recorrer 3 m, para descartar lecturas falsas.
-- **Colocación:** con un controlador PD sobre el error angular (`go_to`), el coche se sitúa al final del hueco. Si el objetivo queda detrás, cambia a marcha atrás con histéresis (entra a 110° y sale a 70°).
-- **Orientación:** avanza despacio hasta formar 15° con la calle, con el morro hacia el lado contrario al hueco.
-- **Aparcamiento:** va marcha atrás a un punto calculado respecto al rumbo de la calle (6 m atrás y 1.5 m a la derecha), frenando según la distancia libre que mide el LIDAR.
-- **Maniobra:** si se bloquea antes de llegar, avanza 1.5 m corrigiendo el rumbo y reintenta, hasta 3 veces.
-- **Enderezado:** marcha atrás con el volante girado hasta quedar paralelo a la calle.
+## 2. Acercamiento a la fila y detección del hueco
+
+- Al arrancar se mide la distancia al punto más cercano de la fila y se fija una posición lateral objetivo para circular a 1,5 m de los coches. Un controlador proporcional corrige el rumbo.
+- El hueco se busca en una franja lateral de 1,0 a 3,5 m a la derecha. Está libre si no hay puntos en esa franja en un tramo de 5,5 m.
+- Si se ve el coche de detrás, el inicio del hueco es su punto más cercano. Si no, es el inicio del tramo libre.
+
+## 3. Maniobra
+
+| Estado | Qué hace |
+|---|---|
+| `ALINEAR_EMPEZAR_BUSQUEDA` | Se coloca paralelo a la fila. |
+| `BUSQUEDA` | Avanza buscando un hueco libre. |
+| `ALINEAR_HUECO_ENCONTRADO` | Rebasa el hueco para tener espacio de maniobra. |
+| `APARCAR` | Retrocede con el volante a tope hasta 32° respecto a la calle. |
+| `ENDEREZAR_ATRAS` | Retrocede con el volante al lado contrario hasta quedar recto. |
+| `ENDEREZAR_ALANTE` | Si no hay espacio atrás, avanza para terminar de enderezar. |
+| `APARCADO` | Se detiene. |
 
 # Problemas
 
-Durante la realización de la práctica, me enfrenté a diferentes problemas:
+Durante la realización de la práctica me enfrenté a diferentes problemas:
 
-- **Un solo punto no basta con un coche Ackermann:** al mandar el coche a un único punto dentro del hueco llegaba bien en x pero se quedaba corto en y, porque no puede hacer una curva tan cerrada. Lo resolví con los estados de orientación previa y de enderezado final.
-- **Puntos en coordenadas del mundo:** el objetivo era un punto fijo que solo valía para una posición de salida concreta. Lo sustituí por un punto calculado con la pose y el rumbo de la calle.
-- **Velocidad demasiado baja en marcha atrás:** la velocidad se multiplicaba por varios factores y con `D_SLOW = 4 m` el coche casi se paraba aunque hubiera hueco. Lo solucioné con límites de obstáculo propios para el parking.
-- **Coche bloqueado sin haber llegado:** añadí el estado de maniobra, que avanza un poco y reintenta la entrada.
-
-# Limitaciones
-
-No se estima la dirección de la calle con el LIDAR: se asume que el coche arranca paralelo a ella. Tampoco se resuelve el caso de coche solo delante.
+- **Acercamiento a la fila:** al principio el coche no calculaba bien la distancia a la fila y se chocaba con los coches aparcados. Lo arreglé midiendo la distancia al punto más cercano de la fila y fijando a partir de ella la posición lateral objetivo.
+- **Ajuste de la maniobra:** al principio el coche se chocaba o se pasaba de largo al entrar en el hueco. Lo resolví ajustando poco a poco el ángulo de entrada hasta llegar al adecuado (32°).
 
 # Conclusión
 
-Esta práctica ha permitido ver cómo se combinan percepción (detección del hueco con LIDAR), planificación (una secuencia de estados con puntos y ángulos relativos a la calle) y control (`go_to` con marcha atrás) en un vehículo Ackermann. Lo más útil ha sido comprobar que un solo punto objetivo no es suficiente en un coche que no puede girar sobre sí mismo, y que expresar todo respecto al rumbo de la calle es lo que permite aparcar con cualquier orientación.
+Esta práctica ha permitido comprender cómo se conectan percepción, decisión y control en un coche autónomo: filtrar bien el LIDAR, detectar el hueco de forma robusta. Ha sido especialmente útil ver que el aparcamiento depende tanto de las decisiones de percepción como de los límites de seguridad en cada fase. Además, ayuda a entender cómo funcionan los sistemas de aparcamiento automático que existen en los coches actuales, que cada vez lo estamos viendo más diariamente.
 
 # Vídeo de prueba
+
+Aparcamiento entre dos coches
+
+[Screencast from 2026-10-30 19-18-44.webm](https://github.com/user-attachments/assets/4909ccec-9d64-41b3-9f5b-bb6ef5cf4825)
+
+Aparcamiento sin coche adelante
+
+[Screencast from 2026-10-30 19-22-44.webm](https://github.com/user-attachments/assets/3e0f5ef9-4b71-4c66-869e-b221473b1fef)
+
+Aparcamiento sin coche atras
+
+[Screencast from 2026-10-30 19-39-33.webm](https://github.com/user-attachments/assets/b4491f18-7bae-4965-8f23-05e6b80c687b)

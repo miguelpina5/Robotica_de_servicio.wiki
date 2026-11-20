@@ -54,13 +54,18 @@ Esta práctica ha permitido ver cómo cambia un mismo problema de navegación se
  
 # Vídeo de prueba
  
-vídeo (a) (x2)
+vídeo (a)
  
 [video_warehouse_a.webm](https://github.com/user-attachments/assets/afbd362c-3d40-465f-b994-3914acb22459)
 
-vídeo (b) (x2)
+vídeo (b)
 
 https://github.com/user-attachments/assets/af82292c-9f3d-4a85-8284-cd2001631375
 
-<!-- vídeo (c) -->
- 
+vídeo (c)
+
+https://github.com/user-attachments/assets/692ef6b2-f546-4bef-be38-99be810367c8
+
+
+
+Todos los videos estan en velocidad x2

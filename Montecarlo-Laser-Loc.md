@@ -3,11 +3,11 @@
 Programar un robot de servicio para que se localice de forma autónoma dentro de una casa, utilizando únicamente el mapa de la casa, su sensor láser y la odometría. Para ello se implementa el algoritmo **AMCL (Adaptive Monte Carlo Localization)**, un filtro de partículas que se resuelve en estas tareas:
  
 1. **Inicialización** de las partículas repartidas por las zonas libres del mapa.
-2. **Modelo de movimiento** a partir de los incrementos de la odometría.
+2. **Modelo de movimiento** usando la odometría para estimar los incrementos de posición.
 3. **Modelo de observación** comparando el láser real con el láser simulado desde cada partícula.
 4. **Estimación** de la posición del robot.
-5. **Remuestreo** con el algoritmo de la ruleta.
-6. **Reseteo adaptativo** de la población cuando el robot está perdido.
+5. **Algoritmo de la ruleta** para remuestrear las partículas.
+6. **Reseteo de la población** cuando el robot está perdido.
 7. **Navegación reactiva** para que el robot recorra la casa sin chocar.
  
 # Solución
@@ -37,7 +37,7 @@ Programar un robot de servicio para que se localice de forma autónoma dentro de
 - Se busca la partícula de mayor peso y se hace la **media ponderada** solo de las partículas que están a menos de 0.5 m de ella. De esta forma, si hay dos grupos de partículas, la estimación no cae en medio de los dos.
 - La posición estimada se muestra en el mapa con `WebGUI.showPosition`.
  
-## 5. Remuestreo con la ruleta
+## 5. Algoritmo de la ruleta
  
 - Se calcula la suma acumulada de los pesos: cada partícula ocupa en la ruleta un trozo proporcional a su peso.
 - Para crear cada partícula nueva se saca un número aleatorio y se busca en qué trozo cae. Las partículas buenas salen muchas veces y las malas desaparecen.
@@ -45,7 +45,7 @@ Programar un robot de servicio para que se localice de forma autónoma dentro de
 - Tras la primera ruleta la población pasa de 500 a **100 partículas**.
 - Solo se remuestrea cuando el robot ha avanzado 5 cm o girado 0.1 rad. Si se remuestrea con el robot parado, el láser mide siempre lo mismo y todas las partículas acaban siendo copias de una sola hipótesis.
  
-## 6. Reseteo adaptativo
+## 6. Reseteo de la población
  
 Es la parte "adaptativa" del AMCL: el filtro detecta cuándo se ha perdido y reacciona metiendo partículas aleatorias por la casa.
  
@@ -75,4 +75,4 @@ Esta práctica ha permitido comprender cómo un robot puede saber dónde está c
  
 # Vídeo de prueba
 
-[video_Montecarlo_Laser_Loc.webm](https://github.com/user-attachments/assets/2b3f193b-46f6-4d2b-a69c-25fd097349d5)
+[video_Montecarlo_Laser_Loc.webm](https://github.com/user-attachments/assets/ea5630b3-90c0-43a5-90e8-cf6779b50b2c)
